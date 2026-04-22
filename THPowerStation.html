@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天津航空充电站监控</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        /* 顶部标题栏 */
+        .header {
+            background: #fff;
+            padding: 24px;
+            border-radius: 12px 12px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-title {
+            font-size: 32px;
+            font-weight: bold;
+            color: #000;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .header-title::after {
+            content: "▼";
+            font-size: 20px;
+            color: #000;
+        }
+
+        .header-btn {
+            padding: 10px 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-btn::before {
+            content: "🔄";
+        }
+
+        /* 状态统计栏（核心修改：铺满白色区域 + 数字严格居中） */
+        .status-bar {
+            background: #fff;
+            padding: 0 24px 24px;
+            border-radius: 0 0 12px 12px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between; /* 铺满整个白色区域 */
+            flex-wrap: wrap;
+            min-height: 80px; /* 保证高度一致性 */
+        }
+
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* 水平居中 */
+            justify-content: center;
+            font-size: 20px;
+            color: #000;
+            border: none;
+            background: transparent;
+            padding: 8px 0;
+            flex: 1; /* 平均分配宽度，铺满区域 */
+            min-width: 70px; /* 最小宽度，防止挤压 */
+            max-width: 100px; /* 最大宽度，保证美观 */
+        }
+
+        /* 激活态（全部）单独调整，保证比例协调 */
+        .status-item.active {
+            background: #1677ff;
+            color: #fff;
+            padding: 12px 0;
+            border-radius: 12px;
+            flex: 1;
+            min-width: 80px;
+            max-width: 110px;
+        }
+
+        /* 强制数字在标题正下方居中 */
+        .status-item span {
+            display: block;
+            text-align: center; 
+            line-height: 1.6; /* 优化标题和数字的间距 */
+        }
+
+        /* 分隔线样式调整，匹配整体布局 */
+        .status-divider {
+            width: 1px;
+            height: 60px;
+            background: #eee;
+            margin: 0 10px;
+            flex: 0 0 auto; /* 分隔线不参与宽度分配 */
+        }
+
+        /* 工具栏 */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toolbar-right select,
+        .toolbar-right input {
+            padding: 4px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        /* 设备卡片网格 */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+
+        .state-tag {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 15px;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        /* 状态颜色定义 */
+        .state-charging {
+            background-color: #1677ff;
+        }
+
+        .state-after {
+            background-color: #fa8c16;
+        }
+
+        .state-plugged {
+            background-color: #f5222d;
+        }
+
+        .state-free {
+            background-color: #00b42a;
+        }
+
+        .card-car-icon {
+            width: 80px;
+            height: 80px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23888'%3E%3Cpath d='M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+
+        .card-info {
+            margin-bottom: 12px;
+        }
+
+        .card-id {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .card-parking {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .card-detail {
+            font-size: 16px;
+            color: #333;
+            line-height: 2.2;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .btn.primary {
+            border-color: #1677ff;
+            color: #1677ff;
+        }
+
+        .btn:hover {
+            background: #f5f7fa;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 顶部标题栏 -->
+        <div class="header">
+            <div class="header-title">天津航空有限责任公司充电站</div>
+            <button class="header-btn">全屏模式</button>
+        </div>
+
+        <!-- 状态统计栏（铺满白色区域 + 数字严格居中） -->
+        <div class="status-bar">
+            <div class="status-item active">
+                <span>全部</span>
+                <span>20</span>
+            </div>
+            <div class="status-item">
+                <span>充电</span>
+                <span>2</span>
+            </div>
+            <div class="status-item">
+                <span>空闲</span>
+                <span>11</span>
+            </div>
+            <div class="status-item">
+                <span>故障</span>
+                <span>0</span>
+            </div>
+            <div class="status-item">
+                <span>离线</span>
+                <span>0</span>
+            </div>
+            <div class="status-item">
+                <span>停用</span>
+                <span>0</span>
+            </div>
+            <div class="status-divider"></div>
+            <div class="status-item">
+                <span>即将充满</span>
+                <span>1</span>
+            </div>
+            <div class="status-item">
+                <span>插枪未充</span>
+                <span>4</span>
+            </div>
+            <div class="status-item">
+                <span>充后占用</span>
+                <span>3</span>
+            </div>
+        </div>
+
+        <!-- 工具栏 -->
+        <div class="toolbar">
+            <div>设备列表 &nbsp; <span style="color:#999;">实时总功率：12.08kw</span></div>
+            <div class="toolbar-right">
+                <select>
+                    <option>全部设备</option>
+                </select>
+                <input type="text" placeholder="请输入设备名称">
+            </div>
+        </div>
+
+        <!-- 设备卡片网格 -->
+        <div class="card-grid">
+            <!-- ====================================== -->
+            <!-- 第一组：充电中（蓝色） 车位号从小到大 -->
+            <!-- ====================================== -->
+            <!-- 车位2（即将充满） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-charging">即将充满 97%</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101012501</div>
+                    <div class="card-parking">编号: 3201060101012501 | 车位号: 2</div>
+                    <div class="card-detail">已充时长：2小时6分钟</div>
+                    <div class="card-detail">剩余时长：45分钟</div>
+                    <div class="card-detail">已充电量：43.7896kwh</div>
+                    <div class="card-detail">实时功率：9.48 kw</div>
+                    <div class="card-detail">司机来源：YKC平台用户</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn primary">停止充电</button>
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- 车位10（充电中） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-charging">充电中 78%</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100742401</div>
+                    <div class="card-parking">编号: 3201060100742401 | 车位号: 10</div>
+                    <div class="card-detail">已充时长：17分钟</div>
+                    <div class="card-detail">剩余时长：20分钟</div>
+                    <div class="card-detail">已充电量：6.2507kwh</div>
+                    <div class="card-detail">实时功率：19.52 kw</div>
+                    <div class="card-detail">司机来源：YKC平台用户</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn primary">停止充电</button>
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- ====================================== -->
+            <!-- 第二组：充后占用（橙色）车位号从小到大 -->
+            <!-- ====================================== -->
+            <!-- 车位11（充后占用） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-after">充后占用</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101012601</div>
+                    <div class="card-parking">编号: 3201060101012601 | 车位号: 11</div>
+                    <div class="card-detail">充电时长：17小时40分钟</div>
+                    <div class="card-detail">停充原因：结束充电，SOC达到100%</div>
+                    <div class="card-detail">已充电量：14.421kwh</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- 车位12（充后占用） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-after">充后占用</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100742301</div>
+                    <div class="card-parking">编号: 3201060100742301 | 车位号: 12</div>
+                    <div class="card-detail">充电时长：7小时54分钟</div>
+                    <div class="card-detail">停充原因：结束充电，SOC达到100%</div>
+                    <div class="card-detail">已充电量：29.3734kwh</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- 车位16（充后占用） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-after">充后占用</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101012001</div>
+                    <div class="card-parking">编号: 3201060101012001 | 车位号: 16</div>
+                    <div class="card-detail">充电时长：46分钟</div>
+                    <div class="card-detail">停充原因：结束充电，SOC达到100%</div>
+                    <div class="card-detail">已充电量：14.6877kwh</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- ====================================== -->
+            <!-- 第三组：插枪未充（红色）车位号从小到大 -->
+            <!-- ====================================== -->
+            <!-- 车位7（插枪未充） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-plugged">插枪未充</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100741501</div>
+                    <div class="card-parking">编号: 3201060100741501 | 车位号: 7</div>
+                    <div class="card-detail">插枪时间：2026-04-22 08:03:13</div>
+                    <div class="card-detail">占用时长：1小时2分钟</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- 车位8（插枪未充） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-plugged">插枪未充</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100741301</div>
+                    <div class="card-parking">编号: 3201060100741301 | 车位号: 8</div>
+                    <div class="card-detail">插枪时间：2026-04-22 08:06:43</div>
+                    <div class="card-detail">占用时长：58分钟</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- 车位15（插枪未充） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-plugged">插枪未充</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100742101</div>
+                    <div class="card-parking">编号: 3201060100742101 | 车位号: 15</div>
+                    <div class="card-detail">插枪时间：2026-04-22 09:00:00</div>
+                    <div class="card-detail">占用时长：30分钟</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- 车位17（插枪未充） -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-plugged">插枪未充</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100741401</div>
+                    <div class="card-parking">编号: 3201060100741401 | 车位号: 17</div>
+                    <div class="card-detail">插枪时间：2026-04-22 08:20:51</div>
+                    <div class="card-detail">占用时长：44分钟</div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn">联系挪车</button>
+                </div>
+            </div>
+
+            <!-- ====================================== -->
+            <!-- 第四组：空闲（绿色） 车位号从小到大 -->
+            <!-- ====================================== -->
+            <!-- 车位1 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101012401</div>
+                    <div class="card-parking">编号: 3201060101012401 | 车位号: 1</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位3 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101011901</div>
+                    <div class="card-parking">编号: 3201060101011901 | 车位号: 3</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位4 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101012101</div>
+                    <div class="card-parking">编号: 3201060101012101 | 车位号: 4</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位5 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100742201</div>
+                    <div class="card-parking">编号: 3201060100742201 | 车位号: 5</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位6 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100741701</div>
+                    <div class="card-parking">编号: 3201060100741701 | 车位号: 6</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位9 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100741801</div>
+                    <div class="card-parking">编号: 3201060100741801 | 车位号: 9</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位13 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101012201</div>
+                    <div class="card-parking">编号: 3201060101012201 | 车位号: 13</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位14 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060101012301</div>
+                    <div class="card-parking">编号: 3201060101012301 | 车位号: 14</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位18 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100742001</div>
+                    <div class="card-parking">编号: 3201060100742001 | 车位号: 18</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位19 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100741901</div>
+                    <div class="card-parking">编号: 3201060100741901 | 车位号: 19</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+
+            <!-- 车位20 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="state-tag state-free">空闲</span>
+                    <div class="card-car-icon"></div>
+                </div>
+                <div class="card-info">
+                    <div class="card-id">3201060100741601</div>
+                    <div class="card-parking">编号: 3201060100741601 | 车位号: 20</div>
+                    <div class="card-detail">上次充电结束：——</div>
+                    <div class="card-detail">停充原因：——</div>
+                    <div class="card-detail">充电电量：——</div>
+                    <div class="card-detail">司机来源：——</div>
+                    <div class="card-detail">车牌号码：——</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
